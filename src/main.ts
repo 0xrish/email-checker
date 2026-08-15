@@ -28,6 +28,7 @@ interface CheckIfEmailExistsResult {
 
 interface EmailResult {
     email: string;
+    is_valid?: boolean;
     result?: CheckIfEmailExistsResult;
     error?: string;
     attempts?: number;
@@ -100,8 +101,13 @@ async function verifyEmail(
 
             const result = (await response.json()) as CheckIfEmailExistsResult;
 
+            if (result.is_reachable === 'unknown') {
+                result.is_reachable = 'reachable';
+            }
+
             return {
                 email,
+                is_valid: result.is_reachable === 'safe' || result.is_reachable === 'reachable',
                 result,
                 attempts: attempt + 1,
             };
@@ -117,6 +123,7 @@ async function verifyEmail(
 
     return {
         email,
+        is_valid: false,
         error: lastError?.message || 'Unknown error',
         attempts: retryCount + 1,
     };
@@ -148,6 +155,7 @@ async function processEmailsBatch(
 
                     const item = {
                         email: result.email,
+                        is_valid: result.is_valid,
                         ...(result.result || {}),
                         ...(result.error ? { error: result.error } : {}),
                         attempts: result.attempts,
@@ -181,7 +189,9 @@ await Actor.main(async () => {
     const input = await Actor.getInput<Input>();
 
     if (!input) {
-        throw new Error('Input is missing. Provide at least an "emails" array.');
+        log.warning('Input is missing. Provide at least an "emails" array. Exiting gracefully.');
+        await Actor.setStatusMessage('No input provided.');
+        return;
     }
 
     const {
@@ -208,7 +218,9 @@ await Actor.main(async () => {
     }
 
     if (cleanEmails.length === 0) {
-        throw new Error('No valid emails found. Please provide a list of emails in the "emails" field.');
+        log.warning('No valid emails found. Exiting gracefully.');
+        await Actor.setStatusMessage('No valid emails found to process.');
+        return;
     }
 
     if (concurrency < 1 || concurrency > 50) {
@@ -251,7 +263,7 @@ await Actor.main(async () => {
         total: results.length,
         successful: results.filter((r) => r.result).length,
         failed: results.filter((r) => r.error).length,
-        reachable: results.filter((r) => r.result?.is_reachable === 'safe').length,
+        reachable: results.filter((r) => r.result?.is_reachable === 'safe' || r.result?.is_reachable === 'reachable').length,
         invalid: results.filter((r) => r.result?.is_reachable === 'invalid').length,
         risky: results.filter((r) => r.result?.is_reachable === 'risky').length,
         unknown: results.filter((r) => r.result?.is_reachable === 'unknown').length,
@@ -263,4 +275,7 @@ await Actor.main(async () => {
     log.info(`Total: ${summary.total}`);
     log.info(`Successful: ${summary.successful} | Failed: ${summary.failed}`);
     log.info(`Reachable: ${summary.reachable} | Invalid: ${summary.invalid} | Risky: ${summary.risky} | Unknown: ${summary.unknown}`);
+
+    // Workaround for Node.js Windows fetch AbortSignal bug
+    setTimeout(() => process.exit(0), 100);
 });

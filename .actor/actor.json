@@ -6,7 +6,8 @@
     "version": "1.0",
     "buildTag": "latest",
     "meta": {
-        "templateId": "email-checker-rust"
+        "templateId": "email-checker-rust",
+        "generatedBy": "gemini-3.7-flash"
     },
     "dockerfile": "../Dockerfile",
     "input": "./input_schema.json",

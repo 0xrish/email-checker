@@ -6,7 +6,7 @@
         "emails": {
             "title": "Emails to verify",
             "type": "string",
-            "description": "Enter email addresses to verify, one per line.",
+            "description": "Enter email addresses to verify (one per line, or comma/semicolon/space separated).",
             "editor": "textarea",
             "prefill": "test@example.com\nuser@gmail.com"
         },
@@ -22,7 +22,7 @@
             "type": "integer",
             "description": "Number of emails to verify in parallel. Higher values = faster processing but more resource usage.",
             "editor": "number",
-            "default": 5,
+            "default": 10,
             "minimum": 1,
             "maximum": 50
         },
@@ -72,13 +72,8 @@
                     "description": "Proxy authentication password (if required)"
                 }
             },
-            "required": [
-                "host",
-                "port"
-            ]
+            "required": ["host", "port"]
         }
     },
-    "required": [
-        "emails"
-    ]
+    "required": ["emails"]
 }
